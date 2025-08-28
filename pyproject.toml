@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modular-ml-platform"
+version = "0.1.0"
+description = "A modular machine learning platform for learning, building, deploying, and managing ML applications"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [	
+	# Core ML 
+	"pandas",
+	"numpy",
+	"scikit-learn",
+	"joblib",
+
+	# Database
+	"sqlalchemy>=2.0",
+	"alembic>=1.12",
+
+	# API
+	"fastapi",
+	"uvicorn[standard]",
+	"requests",
+
+	# Dashboard
+	"streamlit",
+	"altair",
+	"plotly",
+
+	# MLOps
+	"mlflow>=2.8",
+
+	# Configuration
+	"pydantic>=2.0",
+	"pydantic-settings>=2.0",
+	"python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = [
+	"pytest",
+	"httpx",
+	"ruff",
+	"black",
+	"mypy",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.black]
+line-length = 100
+target-version = ['py310']
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+strict_optional = true
+mypy_path = "src"
+explicit_package_bases = true
+namespace_packages = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["core*", "data*", "features*", "models*"]
+exclude = ["tests*", "frontend*", "artifacts*"]
+
