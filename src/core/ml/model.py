@@ -23,13 +23,20 @@ def list_available_models() -> List[Dict[str, Any]]:
 
     model_info = []
     for model in models:
-        versions = client.get_latest_versions(model.name)
+        versions = client.search_model_versions(f"name='{model.name}'")
+        # Get the latest version for each stage
+        latest_versions = {}
         for version in versions:
+            stage = version.current_stage or "None"
+            if stage not in latest_versions or version.version > latest_versions[stage].version:
+                latest_versions[stage] = version
+
+        for version in latest_versions.values():
             model_info.append(
                 {
                     "name": model.name,
                     "version": version.version,
-                    "stage": version.current_stage,
+                    "stage": version.current_stage or "None",
                     "status": version.status,
                 }
             )
@@ -76,7 +83,13 @@ def load_model(model_name: str, stage: str = "Production"):
                 )
 
         # Model exists, check if the stage is available
-        model_versions = client.get_latest_versions(model_name, stages=[stage])
+        all_versions = client.search_model_versions(f"name='{model_name}'")
+        # Filter to get versions in the specified stage
+        stage_versions = [v for v in all_versions if (v.current_stage or "None") == stage]
+        # Get the latest version in this stage
+        model_versions = (
+            [max(stage_versions, key=lambda x: int(x.version))] if stage_versions else []
+        )
         if model_versions:
             model_version = model_versions[0]
             model_uri = f"models:/{model_name}/{model_version.version}"
@@ -95,8 +108,7 @@ def load_model(model_name: str, stage: str = "Production"):
             return {"model": model, "metadata": metadata}
         else:
             # Model exists but stage doesn't, show available stages
-            all_versions = client.get_latest_versions(model_name)
-            available_stages = [v.current_stage for v in all_versions if v.current_stage]
+            available_stages = list(set((v.current_stage or "None") for v in all_versions))
 
             if available_stages:
                 raise ValueError(
@@ -117,35 +129,38 @@ def get_model_feature_schema(model_name: str, stage: str = "Production") -> List
     """Extract feature names from MLflow model metadata."""
     settings = get_settings()
     mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
-    
+
     client = mlflow.tracking.MlflowClient()
-    
+
     # Get model version
     all_versions = client.search_model_versions(f"name='{model_name}'")
     stage_versions = [v for v in all_versions if (v.current_stage or "None") == stage]
-    
+
     if not stage_versions:
         return []
-    
+
     model_version = max(stage_versions, key=lambda x: int(x.version))
-    
+
     # Get feature names from model signature
     model_uri = f"models:/{model_name}/{model_version.version}"
     model_details = mlflow.models.get_model_info(model_uri)
-    
+
     if model_details.signature and model_details.signature.inputs:
-        return [input_spec.name for input_spec in model_details.signature.inputs.inputs 
-                if hasattr(input_spec, 'name') and input_spec.name]
-    
+        return [
+            input_spec.name
+            for input_spec in model_details.signature.inputs.inputs
+            if hasattr(input_spec, "name") and input_spec.name
+        ]
+
     # Get feature names from run tags
     if model_version.run_id:
         run = client.get_run(model_version.run_id)
         tags = run.data.tags or {}
-        
+
         for tag_key in ["feature_names", "feature_columns"]:
             if tag_key in tags:
                 return [name.strip() for name in tags[tag_key].split(",")]
-    
+
     return []
 
 
@@ -153,24 +168,24 @@ def get_model_metrics_from_mlflow(model_name: str, stage: str = "Production") ->
     """Extract model metrics from MLflow run data."""
     settings = get_settings()
     mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
-    
+
     client = mlflow.tracking.MlflowClient()
-    
+
     # Get model version
     all_versions = client.search_model_versions(f"name='{model_name}'")
     stage_versions = [v for v in all_versions if (v.current_stage or "None") == stage]
-    
+
     if not stage_versions:
         return {}
-    
+
     model_version = max(stage_versions, key=lambda x: int(x.version))
-    
+
     # Get metrics from the training run
     if model_version.run_id:
         run = client.get_run(model_version.run_id)
         metrics = run.data.metrics or {}
-        
+
         # Return only numeric metrics
         return {k: v for k, v in metrics.items() if isinstance(v, (int, float))}
-    
+
     return {}

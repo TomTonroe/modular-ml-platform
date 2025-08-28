@@ -33,7 +33,7 @@ def _make_prediction(df: pd.DataFrame, model_info: Dict[str, Any]) -> Optional[D
         
         # Call prediction API
         response = requests.post(
-            f"{API_URL}/predict",
+            f"{API_URL}/api/v1/predict",
             json=payload,
             timeout=30
         )

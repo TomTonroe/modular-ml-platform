@@ -17,9 +17,9 @@ except ImportError:
 
 
 def get_available_models() -> Dict[str, Dict[str, Any]]:
-    """Get available models from API /models endpoint."""
+    """Get available models from API /api/v1/models endpoint."""
     try:
-        response = requests.get(f"{API_URL}/models", timeout=5)
+        response = requests.get(f"{API_URL}/api/v1/models", timeout=5)
         if response.status_code == 200:
             data = response.json()
             models = {}

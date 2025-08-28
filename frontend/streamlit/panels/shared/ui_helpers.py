@@ -32,6 +32,8 @@ def create_model_info_display(
             info_data["Project"] = model_info["project"]
 
         info_df = pd.DataFrame(list(info_data.items()), columns=["Property", "Value"])
+        # Fix PyArrow serialization by ensuring consistent data types
+        info_df["Value"] = info_df["Value"].astype(str)
         st.dataframe(info_df, use_container_width=True, height=200)
 
     with col2:
@@ -61,94 +63,6 @@ def _display_model_metrics(metadata: Dict[str, Any]) -> None:
         st.info("No detailed metrics available")
 
 
-def create_feature_input_form(
-    example_features: Dict[str, float], panel_key: str = "default"
-) -> Dict[str, float]:
-    """Create a dynamic feature input form with multiple input methods."""
-    st.markdown("### Input Features")
-
-    # Feature input method
-    input_method = st.radio(
-        "Input Method:",
-        ["Manual Entry", "Upload CSV", "Use Example"],
-        horizontal=True,
-        key=f"{panel_key}_input_method",
-    )
-
-    features = {}
-
-    if input_method == "Manual Entry":
-        features = _create_manual_input_form(example_features, panel_key)
-    elif input_method == "Upload CSV":
-        features = _create_csv_upload_form(panel_key)
-    elif input_method == "Use Example":
-        features = _create_example_selection_form(panel_key)
-
-    return features
-
-
-def _create_manual_input_form(
-    example_features: Dict[str, float], panel_key: str
-) -> Dict[str, float]:
-    """Create manual feature input form."""
-    st.markdown("**Enter feature values:**")
-    cols = st.columns(2)
-    features = {}
-
-    for i, (feature_name, default_value) in enumerate(example_features.items()):
-        with cols[i % 2]:
-            features[feature_name] = st.number_input(
-                feature_name.replace("_", " ").title(),
-                value=float(default_value),
-                key=f"{panel_key}_feature_{feature_name}",
-            )
-
-    return features
-
-
-def _create_csv_upload_form(panel_key: str) -> Dict[str, float]:
-    """Create CSV upload form."""
-    uploaded_file = st.file_uploader(
-        "Upload CSV with features", type="csv", key=f"{panel_key}_csv_upload"
-    )
-    features = {}
-
-    if uploaded_file:
-        try:
-            df = pd.read_csv(uploaded_file)
-            if len(df) > 0:
-                st.markdown("**CSV Data Preview:**")
-                st.dataframe(df.head(), use_container_width=True, height=200)
-
-                # Use first row for prediction
-                features = df.iloc[0].to_dict()
-                st.success(f"**CSV Loaded**: Using first row with {len(features)} features")
-            else:
-                st.warning("**Empty CSV**: The uploaded CSV file is empty")
-        except Exception as e:
-            st.error(f"Error reading CSV: {str(e)}")
-
-    return features
-
-
-def _create_example_selection_form(panel_key: str) -> Dict[str, float]:
-    """Create example feature selection form."""
-    from .model_utils import get_feature_examples
-
-    examples = get_feature_examples()
-    example_set = st.selectbox(
-        "Select Example:", list(examples.keys()), key=f"{panel_key}_example_select"
-    )
-    features = examples[example_set]
-
-    st.markdown("**Example Features:**")
-    feature_df = pd.DataFrame([features]).T.reset_index()
-    feature_df.columns = ["Feature", "Value"]
-    st.dataframe(feature_df, use_container_width=True, height=300)
-
-    return features
-
-
 def display_prediction_results(result: Dict[str, Any], model_info: Dict[str, Any]) -> None:
     """Display prediction results in a standardized format."""
     # Main prediction value with improved formatting
@@ -172,6 +86,8 @@ def display_prediction_results(result: Dict[str, Any], model_info: Dict[str, Any
         features_df = pd.DataFrame(
             list(result["features_used"].items()), columns=["Feature", "Value"]
         )
+        # Fix PyArrow serialization by ensuring consistent data types
+        features_df["Value"] = features_df["Value"].astype(str)
         st.dataframe(features_df, use_container_width=True)
 
     # Model details
@@ -182,6 +98,9 @@ def display_prediction_results(result: Dict[str, Any], model_info: Dict[str, Any
             "Model Stage": result.get("model_stage", "Unknown"),
             "Source": "MLflow Registry (via API)",
         }
+        model_df = pd.DataFrame(list(model_details.items()), columns=["Property", "Value"])
+        # Fix PyArrow serialization by ensuring consistent data types
+        model_df["Value"] = model_df["Value"].astype(str)
         model_df = pd.DataFrame(list(model_details.items()), columns=["Property", "Value"])
         # Fix PyArrow serialization by ensuring consistent data types
         model_df["Value"] = model_df["Value"].astype(str)

@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     openrouter_api_key: str | None = None
 
     class Config:
-        env_file = ".env"
+        env_file = "../.env"  # Look for .env in parent directory (project root)
         case_sensitive = False
 
 
